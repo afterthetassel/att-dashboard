@@ -489,7 +489,11 @@ async function renderTasksSection(student, label) {
 
     const taskRows = availableTasks.map(task => {
       const name = task.fields["Task Name"] || "Untitled Task";
-      const instructions = task.fields["Instructions"] || "";
+      // "Task Instructions" is an Airtable rich text field, so drop its Markdown markers.
+      const instructions = (task.fields["Task Instructions"] || "")
+        .replace(/(\*\*|__|\*|_)(?=\S)(.+?)\1/g, "$2")
+        .replace(/\\([\\`*_{}\[\]()#+\-.!])/g, "$1")
+        .trim();
       const rawStatus = taskStatusMap[task.id];
       let statusKey, statusText;
       if (!rawStatus) {
