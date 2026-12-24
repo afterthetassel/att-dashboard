@@ -589,7 +589,7 @@ function renderTask(t) {
     <div class="task-info">
       <div class="task-name">${escapeHtml(t.name)}</div>
       ${t.detail ? `<div class="task-detail">${escapeHtml(t.detail)}</div>` : ""}
-      ${t.status === "pending" ? `<div class="task-detail pending">Pending: waiting for your advisor</div>` : ""}
+      ${t.status === "pending" ? `<div class="task-detail pending">Pending: waiting for Advisor approval</div>` : ""}
       ${t.status === "retry" ? `<div class="task-detail retry">Not approved yet. Check with your advisor and submit again.</div>` : ""}
     </div>
     ${points}`;
