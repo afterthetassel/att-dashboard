@@ -216,7 +216,6 @@
   details[open] > summary .task-arrow { transform: rotate(-135deg); margin-top: 4px; }
   .task-instructions { font-size: 14px; color: #544c67; line-height: 1.5; padding: 0 0 16px 34px; overflow-wrap: anywhere; }
   .task-instructions a { color: var(--primary); }
-  .task-group > details > summary h4 { flex: 1; margin: 0; }
 
   .reward-name { font-weight: 600; font-size: 15px; }
   .reward-points { font-size: 13px; color: var(--text-gray); margin-top: 3px; }
@@ -545,7 +544,7 @@ async function renderTasksSection(student, label) {
     const html = [
       ...TASK_GROUPS.map(g => renderTaskGroup(g.title, open.filter(t => t.group === g))),
       renderTaskGroup(OTHER_TASKS_TITLE, open.filter(t => !t.group)),
-      renderDoneGroup(approved)
+      renderTaskGroup(`Done (${approved.length})`, approved)
     ].join("");
 
     return `<div class="card"><h3>${escapeHtml(label)}</h3>${html}</div>`;
@@ -571,14 +570,6 @@ function splitTaskName(fullName, code) {
 function renderTaskGroup(title, tasks) {
   if (tasks.length === 0) return "";
   return `<section class="task-group"><h4>${escapeHtml(title)}</h4>${tasks.map(renderTask).join("")}</section>`;
-}
-
-function renderDoneGroup(tasks) {
-  if (tasks.length === 0) return "";
-  return `<section class="task-group"><details>
-    <summary class="task-row"><h4>Done (${tasks.length})</h4><span class="task-arrow"></span></summary>
-    ${tasks.map(renderTask).join("")}
-  </details></section>`;
 }
 
 function renderTask(t) {
