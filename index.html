@@ -216,6 +216,17 @@
   details[open] > summary .task-arrow { transform: rotate(-135deg); margin-top: 4px; }
   .task-instructions { font-size: 14px; color: #544c67; line-height: 1.5; padding: 0 0 16px 34px; overflow-wrap: anywhere; }
   .task-instructions a { color: var(--primary); }
+  .task-instructions a.task-submit {
+    display: block;
+    width: fit-content;
+    margin-top: 14px;
+    padding: 12px 20px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    border-radius: 10px;
+    text-decoration: none;
+  }
 
   .reward-name { font-weight: 600; font-size: 15px; }
   .reward-points { font-size: 13px; color: var(--text-gray); margin-top: 3px; }
@@ -308,6 +319,17 @@ const TASK_GROUPS = [
   { title: "Advisor Workshops", prefixes: ["W", "E2"] }, // E2 = ATT Mock Interview
   { title: "Grades & Attendance", prefixes: ["A"] }
 ];
+// The Airtable "Student Task Submission" form. Each task's button opens it with
+// the task and the student's details filled in (Airtable prefill_<field name>).
+const SUBMIT_FORM_URL = "https://airtable.com/appEikovLHpe11LB2/pagrsw211DDHq2rGy/form";
+// Tasks that are recorded some other way: S2 = mid-year survey (Google Form).
+const NO_SUBMIT_CODES = ["S2"];
+// The form's School choices that end in spaces in Airtable. A prefilled value
+// must match a choice exactly, or the form leaves School blank.
+const FORM_SCHOOL_CHOICES = {
+  Butler: "Butler ", Fairdale: "Fairdale ", Iroquois: "Iroquois ",
+  PRP: "PRP  ", Seneca: "Seneca ", Valley: "Valley "
+};
 const OTHER_TASKS_TITLE = "More Ways to Earn";
 
 const STORAGE_KEY = "att_student_code";
@@ -520,6 +542,10 @@ async function renderTasksSection(student, label) {
       return `<div class="card"><h3>${escapeHtml(label)}</h3><div class="empty-state">No tasks available right now.</div></div>`;
     }
 
+    const schoolId = (student.fields["School"] || [])[0];
+    const school = schoolId ? await getRecord(TABLES.schools, schoolId).catch(() => null) : null;
+    const schoolName = ((school && school.fields["School Name"]) || "").trim();
+
     const tasks = availableTasks.map(task => {
       const rawStatus = taskStatusMap[task.id] || "";
       let status = "todo";
@@ -532,6 +558,8 @@ async function renderTasksSection(student, label) {
         group: TASK_GROUPS.find(g => g.prefixes.some(p => code.toUpperCase().startsWith(p))),
         points: task.fields["Points"] || 0,
         instructions: task.fields["Task Instructions"] || "",
+        submitUrl: (status === "todo" || status === "retry") && !NO_SUBMIT_CODES.includes(code.toUpperCase())
+          ? submitFormUrl(task.id, student, schoolName) : "",
         status
       };
     });
@@ -567,6 +595,20 @@ function splitTaskName(fullName, code) {
   return { name: text.slice(0, cut).trim(), detail: detail.charAt(0).toUpperCase() + detail.slice(1) };
 }
 
+function submitFormUrl(taskId, student, schoolName) {
+  const prefill = {
+    "prefill_Task": taskId,
+    "prefill_Student Name": student.fields["Student Name"],
+    "prefill_Login Code": student.fields["Login Code"],
+    "prefill_School": FORM_SCHOOL_CHOICES[schoolName] || schoolName
+  };
+  const query = Object.entries(prefill)
+    .filter(([, value]) => value)
+    .map(([key, value]) => `${encodeURIComponent(key).replace(/%20/g, "+")}=${encodeURIComponent(value)}`)
+    .join("&");
+  return `${SUBMIT_FORM_URL}?${query}`;
+}
+
 function renderTaskGroup(title, tasks) {
   if (tasks.length === 0) return "";
   return `<section class="task-group"><h4>${escapeHtml(title)}</h4>${tasks.map(renderTask).join("")}</section>`;
@@ -584,12 +626,14 @@ function renderTask(t) {
       ${t.status === "retry" ? `<div class="task-detail retry">Not approved yet. Check with your advisor and submit again.</div>` : ""}
     </div>
     ${points}`;
-  if (!t.instructions || t.status === "approved") {
+  if ((!t.instructions && !t.submitUrl) || t.status === "approved") {
     return `<div class="task-item"><div class="task-row">${row}</div></div>`;
   }
   return `<details class="task-item">
     <summary class="task-row">${row}<span class="task-arrow"></span></summary>
-    <div class="task-instructions">${formatInstructions(t.instructions)}</div>
+    <div class="task-instructions">${formatInstructions(t.instructions)}
+      ${t.submitUrl ? `<a class="task-submit" href="${escapeHtml(t.submitUrl)}" target="_blank" rel="noopener">${t.status === "retry" ? "Submit again" : "Submit this task"}</a>` : ""}
+    </div>
   </details>`;
 }
 
