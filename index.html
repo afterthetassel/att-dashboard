@@ -282,7 +282,7 @@
 
     <div style="display:flex;gap:12px;margin-bottom:20px;">
       <a href="https://youthcareerhub.softr.app/" target="_blank" style="flex:1;display:block;padding:14px 10px;background:var(--primary);color:#fff;font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;">VIEW OPEN JOBS</a>
-      <a href="https://airtable.com/appEikovLHpe11LB2/pagrsw211DDHq2rGy/form" target="_blank" style="flex:1;display:block;padding:14px 10px;background:#fff;color:var(--primary);font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;border:2px solid var(--primary);">SUBMIT A TASK FOR POINTS</a>
+      <a id="submitTaskLink" href="https://airtable.com/appEikovLHpe11LB2/pagrsw211DDHq2rGy/form" target="_blank" style="flex:1;display:block;padding:14px 10px;background:#fff;color:var(--primary);font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;border:2px solid var(--primary);">SUBMIT A TASK FOR POINTS</a>
     </div>
 
     <div id="dashboardSections"></div>
@@ -315,7 +315,7 @@ const REWARD_TIERS = [
 // Task groups, in the order students see them. A task joins the first group
 // with a prefix that its Airtable Task Code starts with; students never see the code.
 const TASK_GROUPS = [
-  { title: "Career Steps", prefixes: ["T", "E1", "E3", "S"] },
+  { title: "Tasks You Can Complete", prefixes: ["T", "E1", "E3", "S"] },
   { title: "Advisor Workshops", prefixes: ["W", "E2"] }, // E2 = ATT Mock Interview
   { title: "Grades & Attendance", prefixes: ["A"] }
 ];
@@ -439,6 +439,13 @@ async function loadDashboard(student) {
   document.getElementById("greetingText").textContent = `Hey, ${firstName}!`;
   document.getElementById("studentNameSub").textContent = studentName;
 
+  // The general submit button fills in the student's details; each task's own
+  // button also fills in the task.
+  const schoolId = (fields["School"] || [])[0];
+  const school = schoolId ? await getRecord(TABLES.schools, schoolId).catch(() => null) : null;
+  const schoolName = ((school && school.fields["School Name"]) || "").trim();
+  document.getElementById("submitTaskLink").href = submitFormUrl("", student, schoolName);
+
   // Fetch config
   let config = null;
   try {
@@ -477,7 +484,7 @@ async function loadDashboard(student) {
     sectionHtml.progress = renderProgressSection(pointBalance, progressLabel);
   }
   if (showTasks) {
-    sectionHtml.tasks = await renderTasksSection(student, tasksLabel);
+    sectionHtml.tasks = await renderTasksSection(student, tasksLabel, schoolName);
   }
   if (showRewards) {
     sectionHtml.rewards = renderRewardsSection(pointBalance, rewardsLabel);
@@ -515,7 +522,7 @@ function renderProgressSection(points, label) {
 }
 
 /* ---------- Tasks ---------- */
-async function renderTasksSection(student, label) {
+async function renderTasksSection(student, label, schoolName) {
   try {
     const availableTasks = await listRecords(TABLES.tasks, `AND({Status} = "Open", {Availability} = "Available")`);
 
@@ -541,10 +548,6 @@ async function renderTasksSection(student, label) {
     if (availableTasks.length === 0) {
       return `<div class="card"><h3>${escapeHtml(label)}</h3><div class="empty-state">No tasks available right now.</div></div>`;
     }
-
-    const schoolId = (student.fields["School"] || [])[0];
-    const school = schoolId ? await getRecord(TABLES.schools, schoolId).catch(() => null) : null;
-    const schoolName = ((school && school.fields["School Name"]) || "").trim();
 
     const tasks = availableTasks.map(task => {
       const rawStatus = taskStatusMap[task.id] || "";
