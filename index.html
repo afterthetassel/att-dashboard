@@ -589,7 +589,9 @@ function splitTaskName(fullName, code) {
   if (code && text.toUpperCase().startsWith(code.toUpperCase())) {
     text = text.slice(code.length).replace(/^\s*[-\u2013\u2014:]\s*/, "").trim() || text;
   }
-  const cut = text.indexOf(" - ");
+  // Only a lowercase explanation becomes the detail line, so a name such as
+  // "Mid-year survey - OPEN NOW" stays whole.
+  const cut = text.search(/ - [a-z]/);
   if (cut === -1) return { name: text, detail: "" };
   const detail = text.slice(cut + 3).trim();
   return { name: text.slice(0, cut).trim(), detail: detail.charAt(0).toUpperCase() + detail.slice(1) };
