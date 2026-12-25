@@ -168,6 +168,20 @@
     transition: width 0.5s ease;
   }
   .progress-label { font-size: 13px; color: var(--text-gray); margin-top: 8px; }
+  .leaderboard-link {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 14px 32px;
+    background: #cfc6ee;
+    color: #000;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    border-radius: 8px;
+  }
+  .leaderboard-link:hover { background: #c0b4e8; }
+  @media (max-width: 480px) { .leaderboard-link { display: block; padding: 14px 10px; } }
 
   .reward-item {
     display: flex;
@@ -236,8 +250,6 @@
 
   .empty-state { font-size: 14px; color: var(--text-gray); font-style: italic; padding: 8px 0; }
 
-  .school-page-link { display: block; margin: 0 0 18px; text-align: center; color: var(--primary); font-size: 14px; font-weight: 700; }
-  .school-page-link[hidden] { display: none; }
   .logout-link {
     display: block;
     text-align: center;
@@ -286,7 +298,6 @@
       <a href="https://youthcareerhub.softr.app/" target="_blank" style="flex:1;display:block;padding:14px 10px;background:var(--primary);color:#fff;font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;">VIEW OPEN JOBS</a>
       <a id="submitTaskLink" href="https://airtable.com/appEikovLHpe11LB2/pagrsw211DDHq2rGy/form" target="_blank" style="flex:1;display:block;padding:14px 10px;background:#fff;color:var(--primary);font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;border:2px solid var(--primary);">SUBMIT A TASK FOR POINTS</a>
     </div>
-    <a id="schoolPageLink" class="school-page-link" target="_blank" rel="noopener" hidden></a>
 
     <div id="dashboardSections"></div>
 
@@ -298,15 +309,6 @@
 /* ==========================================================
    CONFIG
    ========================================================== */
-const TABLES = {
-  students: "Students",
-  schools: "Schools",
-  tasks: "Tasks",
-  submissions: "Submissions",
-  rewards: "Rewards",
-  config: "Dashboard Config"
-};
-
 const REWARD_TIERS = [
   { name: "Snack Pack", points: 100 },
   { name: "ATT Swag", points: 200 },
@@ -333,47 +335,24 @@ const FORM_SCHOOL_CHOICES = {
   Butler: "Butler ", Fairdale: "Fairdale ", Iroquois: "Iroquois ",
   PRP: "PRP  ", Seneca: "Seneca ", Valley: "Valley "
 };
-// Each school's page in Airtable. Link these only after login, and keep public
-// share links out of this file: its source is visible to anyone.
-const SCHOOL_PAGES = {
-  "Ballard": "https://airtable.com/appEikovLHpe11LB2/pagbdvBYRQqnWAu3j",
-  "Butler": "https://airtable.com/appEikovLHpe11LB2/pagzSx73qvh5iWD26",
-  "Fairdale": "https://airtable.com/appEikovLHpe11LB2/pagDKFQhcy5xA7lD1",
-  "Georgia Chaffee TAPP": "https://airtable.com/appEikovLHpe11LB2/pagMsKKpxJw4tF3Yo",
-  "Iroquois": "https://airtable.com/appEikovLHpe11LB2/pagVNsgwnlhWwHypP",
-  "Liberty": "https://airtable.com/appEikovLHpe11LB2/pagCLkSVViu2HxSLe",
-  "Moore": "https://airtable.com/appEikovLHpe11LB2/pagPaB3cHhneRgN7H",
-  "PRP": "https://airtable.com/appEikovLHpe11LB2/pagk4bZh95P8gpWf1",
-  "Seneca": "https://airtable.com/appEikovLHpe11LB2/pagumBW65icoMjJdV",
-  "Southern": "https://airtable.com/appEikovLHpe11LB2/pag6JgFedzsh6BuAK",
-  "Valley": "https://airtable.com/appEikovLHpe11LB2/pagyPZYvgBN50f7Gk"
-};
 const OTHER_TASKS_TITLE = "More Ways to Earn";
 
 const STORAGE_KEY = "att_student_code";
 
 /* ==========================================================
-   AIRTABLE HELPERS
+   DATA
    ========================================================== */
-async function airtableRequest(params) {
-  const query = new URLSearchParams(params).toString();
-  const res = await fetch(`/api/airtable?${query}`);
-  if (!res.ok) {
-    const errBody = await res.text();
-    throw new Error(`Airtable error ${res.status}: ${errBody}`);
-  }
+// Everything the dashboard shows for the student with this login code, or null
+// if no student has it.
+async function fetchDashboard(code) {
+  const res = await fetch("/api/dashboard", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code })
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Dashboard error ${res.status}`);
   return res.json();
-}
-
-async function listRecords(table, filterFormula) {
-  const params = { table };
-  if (filterFormula) params.filterByFormula = filterFormula;
-  const data = await airtableRequest(params);
-  return data.records || [];
-}
-
-async function getRecord(table, id) {
-  return airtableRequest({ table, recordId: id });
 }
 
 /* ==========================================================
@@ -395,26 +374,20 @@ async function handleLogin() {
   btn.innerHTML = '<span class="spinner"></span>Checking...';
 
   try {
-    const formula = `{Login Code} = "${code}"`;
-    const records = await listRecords(TABLES.students, formula);
+    const data = await fetchDashboard(code);
 
-    if (records.length === 0) {
+    if (!data) {
       showLoginError("We couldn't find that code. Double-check it and try again.");
-      btn.disabled = false;
-      btn.textContent = "VIEW MY PROGRESS";
-      return;
+    } else {
+      localStorage_set(STORAGE_KEY, code);
+      renderDashboard(data);
     }
-
-    const student = records[0];
-    localStorage_set(STORAGE_KEY, code);
-    await loadDashboard(student);
-
   } catch (err) {
     console.error(err);
     showLoginError("Something went wrong connecting to the server. Please try again in a moment.");
-    btn.disabled = false;
-    btn.textContent = "VIEW MY PROGRESS";
   }
+  btn.disabled = false;
+  btn.textContent = "VIEW MY PROGRESS";
 }
 
 function showLoginError(msg) {
@@ -445,41 +418,17 @@ function localStorage_remove(key) {
 /* ==========================================================
    DASHBOARD LOAD
    ========================================================== */
-async function loadDashboard(student) {
+function renderDashboard({ student, config, tasks, submissions }) {
   document.getElementById("loginView").style.display = "none";
   document.getElementById("dashboardView").style.display = "block";
 
-  const fields = student.fields;
-  const studentName = fields["Student Name"] || "Student";
-  const firstName = studentName.split(" ")[0];
-  const pointBalance = fields["Point Balance (Live)"] || 0;
-
-  document.getElementById("greetingText").textContent = `Hey, ${firstName}!`;
+  const studentName = student.name || "Student";
+  document.getElementById("greetingText").textContent = `Hey, ${studentName.split(" ")[0]}!`;
   document.getElementById("studentNameSub").textContent = studentName;
 
   // The general submit button fills in the student's details; each task's own
   // button also fills in the task.
-  const schoolId = (fields["School"] || [])[0];
-  const school = schoolId ? await getRecord(TABLES.schools, schoolId).catch(() => null) : null;
-  const schoolName = ((school && school.fields["School Name"]) || "").trim();
-  document.getElementById("submitTaskLink").href = submitFormUrl("", student, schoolName);
-
-  const schoolPageLink = document.getElementById("schoolPageLink");
-  const schoolPage = SCHOOL_PAGES[schoolName];
-  schoolPageLink.hidden = !schoolPage;
-  if (schoolPage) {
-    schoolPageLink.href = schoolPage;
-    schoolPageLink.textContent = `${schoolName} student page`;
-  }
-
-  // Fetch config
-  let config = null;
-  try {
-    const configRecords = await listRecords(TABLES.config);
-    config = configRecords[0] ? configRecords[0].fields : null;
-  } catch (e) {
-    console.warn("Could not load config, using defaults", e);
-  }
+  document.getElementById("submitTaskLink").href = submitFormUrl("", student);
 
   if (config) {
     if (config["Primary Color"]) document.documentElement.style.setProperty('--primary', config["Primary Color"]);
@@ -499,21 +448,20 @@ async function loadDashboard(student) {
     : ["points", "progress", "tasks", "rewards"];
 
   const container = document.getElementById("dashboardSections");
-  container.innerHTML = '<div class="empty-state">Loading your dashboard...</div>';
 
   const sectionHtml = {};
 
   if (showPoints) {
-    sectionHtml.points = renderPointsSection(pointBalance, pointsLabel);
+    sectionHtml.points = renderPointsSection(student.points, pointsLabel);
   }
   if (showProgress) {
-    sectionHtml.progress = renderProgressSection(pointBalance, progressLabel);
+    sectionHtml.progress = renderProgressSection(student.points, progressLabel, student.leaderboardUrl);
   }
   if (showTasks) {
-    sectionHtml.tasks = await renderTasksSection(student, tasksLabel, schoolName);
+    sectionHtml.tasks = renderTasksSection(student, tasksLabel, tasks, submissions);
   }
   if (showRewards) {
-    sectionHtml.rewards = renderRewardsSection(pointBalance, rewardsLabel);
+    sectionHtml.rewards = renderRewardsSection(student.points, rewardsLabel);
   }
 
   container.innerHTML = layoutOrder
@@ -532,7 +480,7 @@ function renderPointsSection(points, label) {
 }
 
 /* ---------- Progress ---------- */
-function renderProgressSection(points, label) {
+function renderProgressSection(points, label, leaderboardUrl) {
   const nextTier = REWARD_TIERS.find(t => points < t.points);
   const cap = nextTier ? nextTier.points : REWARD_TIERS[REWARD_TIERS.length - 1].points;
   const pct = Math.min(100, Math.round((points / cap) * 100));
@@ -544,71 +492,60 @@ function renderProgressSection(points, label) {
       <h3>${escapeHtml(label)}</h3>
       <div class="progress-bar-track"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
       <div class="progress-label">${escapeHtml(remainingText)}</div>
+      ${/^https:\/\//.test(leaderboardUrl) ? `<a class="leaderboard-link" href="${escapeAttr(leaderboardUrl)}" target="_blank" rel="noopener">VIEW YOUR SCHOOL LEADERBOARD!</a>` : ""}
     </div>`;
 }
 
 /* ---------- Tasks ---------- */
-async function renderTasksSection(student, label, schoolName) {
-  try {
-    const availableTasks = await listRecords(TABLES.tasks, `AND({Status} = "Open", {Availability} = "Available")`);
-
-    // Build map of submission recordId -> submission fields for this student's submissions
-    const submissionLinks = student.fields["Submissions"] || [];
-    const submissionRecords = await Promise.all(
-      submissionLinks.map(id => getRecord(TABLES.submissions, id).catch(() => null))
-    );
-    const validSubmissions = submissionRecords.filter(Boolean);
-
-    // Map taskId -> submission status. The latest submission wins, except that
-    // a denied one never hides an approved or pending one for the same task.
-    const taskStatusMap = {};
-    validSubmissions.forEach(sub => {
-      const taskLinks = sub.fields["Task"] || [];
-      taskLinks.forEach(taskId => {
-        const status = sub.fields["Status"] || "Pending";
-        if (/denied/i.test(status) && taskStatusMap[taskId]) return;
-        taskStatusMap[taskId] = status;
-      });
-    });
-
-    if (availableTasks.length === 0) {
-      return `<div class="card"><h3>${escapeHtml(label)}</h3><div class="empty-state">No tasks available right now.</div></div>`;
-    }
-
-    const tasks = availableTasks.map(task => {
-      const rawStatus = taskStatusMap[task.id] || "";
-      let status = "todo";
-      if (/approved/i.test(rawStatus)) status = "approved";
-      else if (/denied/i.test(rawStatus)) status = "retry";
-      else if (rawStatus) status = "pending";
-      const code = (task.fields["Task Code"] || "").trim();
-      return {
-        ...splitTaskName(task.fields["Task Name"] || "Untitled task", code),
-        group: TASK_GROUPS.find(g => g.prefixes.some(p => code.toUpperCase().startsWith(p))),
-        points: task.fields["Points"] || 0,
-        instructions: task.fields["Task Instructions"] || "",
-        submitUrl: (status === "todo" || status === "retry") && !NO_SUBMIT_CODES.includes(code.toUpperCase())
-          ? submitFormUrl(task.id, student, schoolName) : "",
-        status
-      };
-    });
-    // Submitted tasks first in each group, then the most points.
-    tasks.sort((a, b) => (b.status === "pending") - (a.status === "pending") || b.points - a.points || a.name.localeCompare(b.name));
-
-    const approved = tasks.filter(t => t.status === "approved");
-    const open = tasks.filter(t => t.status !== "approved");
-
-    const html = [
-      ...TASK_GROUPS.map(g => renderTaskGroup(g.title, open.filter(t => t.group === g))),
-      renderTaskGroup(OTHER_TASKS_TITLE, open.filter(t => !t.group)),
-      renderTaskGroup(`Done (${approved.length})`, approved)
-    ].join("");
-
-    return `<div class="card"><h3>${escapeHtml(label)}</h3>${html}</div>`;
-  } catch (e) {
-    console.error("Tasks section error", e);
+function renderTasksSection(student, label, availableTasks, submissions) {
+  if (!availableTasks) {
     return `<div class="card"><h3>${escapeHtml(label)}</h3><div class="empty-state">Couldn't load tasks right now.</div></div>`;
   }
+
+  // Map taskId -> submission status. The latest submission wins, except that
+  // a denied one never hides an approved or pending one for the same task.
+  const taskStatusMap = {};
+  submissions.forEach(sub => {
+    sub.tasks.forEach(taskId => {
+      if (/denied/i.test(sub.status) && taskStatusMap[taskId]) return;
+      taskStatusMap[taskId] = sub.status;
+    });
+  });
+
+  if (availableTasks.length === 0) {
+    return `<div class="card"><h3>${escapeHtml(label)}</h3><div class="empty-state">No tasks available right now.</div></div>`;
+  }
+
+  const tasks = availableTasks.map(task => {
+    const rawStatus = taskStatusMap[task.id] || "";
+    let status = "todo";
+    if (/approved/i.test(rawStatus)) status = "approved";
+    else if (/denied/i.test(rawStatus)) status = "retry";
+    else if (rawStatus) status = "pending";
+    const code = (task.fields["Task Code"] || "").trim();
+    return {
+      ...splitTaskName(task.fields["Task Name"] || "Untitled task", code),
+      group: TASK_GROUPS.find(g => g.prefixes.some(p => code.toUpperCase().startsWith(p))),
+      points: task.fields["Points"] || 0,
+      instructions: task.fields["Task Instructions"] || "",
+      submitUrl: (status === "todo" || status === "retry") && !NO_SUBMIT_CODES.includes(code.toUpperCase())
+        ? submitFormUrl(task.id, student) : "",
+      status
+    };
+  });
+  // Submitted tasks first in each group, then the most points.
+  tasks.sort((a, b) => (b.status === "pending") - (a.status === "pending") || b.points - a.points || a.name.localeCompare(b.name));
+
+  const approved = tasks.filter(t => t.status === "approved");
+  const open = tasks.filter(t => t.status !== "approved");
+
+  const html = [
+    ...TASK_GROUPS.map(g => renderTaskGroup(g.title, open.filter(t => t.group === g))),
+    renderTaskGroup(OTHER_TASKS_TITLE, open.filter(t => !t.group)),
+    renderTaskGroup(`Done (${approved.length})`, approved)
+  ].join("");
+
+  return `<div class="card"><h3>${escapeHtml(label)}</h3>${html}</div>`;
 }
 
 // "A5 - Academic Excellence - maintain a 3.5 GPA" with code "A5" becomes
@@ -626,12 +563,12 @@ function splitTaskName(fullName, code) {
   return { name: text.slice(0, cut).trim(), detail: detail.charAt(0).toUpperCase() + detail.slice(1) };
 }
 
-function submitFormUrl(taskId, student, schoolName) {
+function submitFormUrl(taskId, student) {
   const prefill = {
     "prefill_Task": taskId,
-    "prefill_Student Name": student.fields["Student Name"],
-    "prefill_Login Code": student.fields["Login Code"],
-    "prefill_School": FORM_SCHOOL_CHOICES[schoolName] || schoolName
+    "prefill_Student Name": student.name,
+    "prefill_Login Code": student.loginCode,
+    "prefill_School": FORM_SCHOOL_CHOICES[student.school] || student.school
   };
   const query = Object.entries(prefill)
     .filter(([, value]) => value)
@@ -694,6 +631,10 @@ function renderRewardsSection(points, label) {
 }
 
 /* ---------- Utils ---------- */
+function escapeAttr(str) {
+  return escapeHtml(str).replace(/"/g, "&quot;");
+}
+
 function escapeHtml(str) {
   const div = document.createElement("div");
   div.textContent = str;
@@ -708,12 +649,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   const savedCode = localStorage_get(STORAGE_KEY);
   if (savedCode) {
     try {
-      const formula = `{Login Code} = "${savedCode}"`;
-      const records = await listRecords(TABLES.students, formula);
-      if (records.length > 0) {
-        await loadDashboard(records[0]);
-        return;
-      }
+      const data = await fetchDashboard(savedCode);
+      if (data) renderDashboard(data);
     } catch (e) {
       console.warn("Auto-login failed, showing login screen", e);
     }
