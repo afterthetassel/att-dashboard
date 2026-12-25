@@ -169,7 +169,7 @@
   }
   .progress-label { font-size: 13px; color: var(--text-gray); margin-top: 8px; }
 
-  .task-item, .reward-item {
+  .reward-item {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -177,23 +177,56 @@
     padding: 16px 0;
     border-bottom: 1px solid #f0eef4;
   }
-  .task-item:last-child, .reward-item:last-child { border-bottom: none; }
-  .task-info { flex: 1; }
-  .task-name { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
-  .task-instructions { font-size: 13px; color: var(--text-gray); line-height: 1.4; }
+  .reward-item:last-child { border-bottom: none; }
 
-  .status-badge {
-    font-size: 12px;
-    font-weight: 700;
-    padding: 5px 12px;
-    border-radius: 999px;
-    white-space: nowrap;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+  .task-group { margin-top: 26px; }
+  .task-group:first-of-type { margin-top: 0; }
+  .task-group h4 { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+  .task-item { border-bottom: 1px solid #f0eef4; }
+  .task-item:last-child { border-bottom: none; }
+  .task-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 0;
+    min-height: 44px;
   }
-  .status-pending { color: var(--pending); background: var(--pending-bg); }
-  .status-approved { color: var(--approved); background: var(--approved-bg); }
-  .status-notstarted { color: var(--notstarted); background: var(--notstarted-bg); }
+  summary.task-row { cursor: pointer; list-style: none; }
+  summary.task-row::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+  .task-mark {
+    flex: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 2px solid #cfc7e2;
+    font-size: 13px; font-weight: 800; line-height: 18px;
+    text-align: center;
+    color: #fff;
+  }
+  .task-mark.pending { border-color: var(--pending); border-style: dashed; }
+  .task-mark.approved { border-color: var(--approved); background: var(--approved); }
+  .task-info { flex: 1; min-width: 0; }
+  .task-name { font-weight: 600; font-size: 15px; line-height: 1.35; }
+  .task-detail { font-size: 13px; color: #6d6580; line-height: 1.4; margin-top: 2px; }
+  .task-detail.pending { color: #8a5d00; font-weight: 600; }
+  .task-detail.retry { color: #a8480f; font-weight: 600; }
+  .task-points { flex: none; font-size: 14px; font-weight: 700; color: var(--primary); white-space: nowrap; }
+  .task-points.approved { color: #1f7a45; }
+  .task-arrow { flex: none; width: 8px; height: 8px; border: solid #a79fba; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -4px 3px 0 0; }
+  details[open] > summary .task-arrow { transform: rotate(-135deg); margin-top: 4px; }
+  .task-instructions { font-size: 14px; color: #544c67; line-height: 1.5; padding: 0 0 16px 34px; overflow-wrap: anywhere; }
+  .task-instructions a { color: var(--primary); }
+  .task-instructions a.task-submit {
+    display: block;
+    width: fit-content;
+    margin-top: 14px;
+    padding: 12px 20px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    border-radius: 10px;
+    text-decoration: none;
+  }
 
   .reward-name { font-weight: 600; font-size: 15px; }
   .reward-points { font-size: 13px; color: var(--text-gray); margin-top: 3px; }
@@ -249,7 +282,7 @@
 
     <div style="display:flex;gap:12px;margin-bottom:20px;">
       <a href="https://youthcareerhub.softr.app/" target="_blank" style="flex:1;display:block;padding:14px 10px;background:var(--primary);color:#fff;font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;">VIEW OPEN JOBS</a>
-      <a href="https://airtable.com/appEikovLHpe11LB2/pagrsw211DDHq2rGy/form" target="_blank" style="flex:1;display:block;padding:14px 10px;background:#fff;color:var(--primary);font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;border:2px solid var(--primary);">SUBMIT A TASK FOR POINTS</a>
+      <a id="submitTaskLink" href="https://airtable.com/appEikovLHpe11LB2/pagrsw211DDHq2rGy/form" target="_blank" style="flex:1;display:block;padding:14px 10px;background:#fff;color:var(--primary);font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;border:2px solid var(--primary);">SUBMIT A TASK FOR POINTS</a>
     </div>
 
     <div id="dashboardSections"></div>
@@ -278,6 +311,26 @@ const REWARD_TIERS = [
   { name: "ATT Graduation Cord", points: 400 },
   { name: "$50 Gift Card", points: 500 }
 ];
+
+// Task groups, in the order students see them. A task joins the first group
+// with a prefix that its Airtable Task Code starts with; students never see the code.
+const TASK_GROUPS = [
+  { title: "Tasks You Can Complete", prefixes: ["T", "E1", "E3", "S"] },
+  { title: "Advisor Workshops", prefixes: ["W", "E2"] }, // E2 = ATT Mock Interview
+  { title: "Grades & Attendance", prefixes: ["A"] }
+];
+// The Airtable "Student Task Submission" form. Each task's button opens it with
+// the task and the student's details filled in (Airtable prefill_<field name>).
+const SUBMIT_FORM_URL = "https://airtable.com/appEikovLHpe11LB2/pagrsw211DDHq2rGy/form";
+// Tasks that are recorded some other way: S2 = mid-year survey (Google Form).
+const NO_SUBMIT_CODES = ["S2"];
+// The form's School choices that end in spaces in Airtable. A prefilled value
+// must match a choice exactly, or the form leaves School blank.
+const FORM_SCHOOL_CHOICES = {
+  Butler: "Butler ", Fairdale: "Fairdale ", Iroquois: "Iroquois ",
+  PRP: "PRP  ", Seneca: "Seneca ", Valley: "Valley "
+};
+const OTHER_TASKS_TITLE = "More Ways to Earn";
 
 const STORAGE_KEY = "att_student_code";
 
@@ -386,6 +439,13 @@ async function loadDashboard(student) {
   document.getElementById("greetingText").textContent = `Hey, ${firstName}!`;
   document.getElementById("studentNameSub").textContent = studentName;
 
+  // The general submit button fills in the student's details; each task's own
+  // button also fills in the task.
+  const schoolId = (fields["School"] || [])[0];
+  const school = schoolId ? await getRecord(TABLES.schools, schoolId).catch(() => null) : null;
+  const schoolName = ((school && school.fields["School Name"]) || "").trim();
+  document.getElementById("submitTaskLink").href = submitFormUrl("", student, schoolName);
+
   // Fetch config
   let config = null;
   try {
@@ -424,7 +484,7 @@ async function loadDashboard(student) {
     sectionHtml.progress = renderProgressSection(pointBalance, progressLabel);
   }
   if (showTasks) {
-    sectionHtml.tasks = await renderTasksSection(student, tasksLabel);
+    sectionHtml.tasks = await renderTasksSection(student, tasksLabel, schoolName);
   }
   if (showRewards) {
     sectionHtml.rewards = renderRewardsSection(pointBalance, rewardsLabel);
@@ -462,7 +522,7 @@ function renderProgressSection(points, label) {
 }
 
 /* ---------- Tasks ---------- */
-async function renderTasksSection(student, label) {
+async function renderTasksSection(student, label, schoolName) {
   try {
     const availableTasks = await listRecords(TABLES.tasks, `AND({Status} = "Open", {Availability} = "Available")`);
 
@@ -473,12 +533,14 @@ async function renderTasksSection(student, label) {
     );
     const validSubmissions = submissionRecords.filter(Boolean);
 
-    // Map taskId -> submission status
+    // Map taskId -> submission status. The latest submission wins, except that
+    // a denied one never hides an approved or pending one for the same task.
     const taskStatusMap = {};
     validSubmissions.forEach(sub => {
       const taskLinks = sub.fields["Task"] || [];
       taskLinks.forEach(taskId => {
         const status = sub.fields["Status"] || "Pending";
+        if (/denied/i.test(status) && taskStatusMap[taskId]) return;
         taskStatusMap[taskId] = status;
       });
     });
@@ -487,39 +549,105 @@ async function renderTasksSection(student, label) {
       return `<div class="card"><h3>${escapeHtml(label)}</h3><div class="empty-state">No tasks available right now.</div></div>`;
     }
 
-    const taskRows = availableTasks.map(task => {
-      const name = task.fields["Task Name"] || "Untitled Task";
-      const instructions = task.fields["Instructions"] || "";
-      const rawStatus = taskStatusMap[task.id];
-      let statusKey, statusText;
-      if (!rawStatus) {
-        statusKey = "notstarted"; statusText = "Not Started";
-      } else if (/approved/i.test(rawStatus)) {
-        statusKey = "approved"; statusText = "Approved";
-      } else {
-        statusKey = "pending"; statusText = "Pending";
-      }
-      return { name, instructions, statusKey, statusText };
+    const tasks = availableTasks.map(task => {
+      const rawStatus = taskStatusMap[task.id] || "";
+      let status = "todo";
+      if (/approved/i.test(rawStatus)) status = "approved";
+      else if (/denied/i.test(rawStatus)) status = "retry";
+      else if (rawStatus) status = "pending";
+      const code = (task.fields["Task Code"] || "").trim();
+      return {
+        ...splitTaskName(task.fields["Task Name"] || "Untitled task", code),
+        group: TASK_GROUPS.find(g => g.prefixes.some(p => code.toUpperCase().startsWith(p))),
+        points: task.fields["Points"] || 0,
+        instructions: task.fields["Task Instructions"] || "",
+        submitUrl: (status === "todo" || status === "retry") && !NO_SUBMIT_CODES.includes(code.toUpperCase())
+          ? submitFormUrl(task.id, student, schoolName) : "",
+        status
+      };
     });
+    // Submitted tasks first in each group, then the most points.
+    tasks.sort((a, b) => (b.status === "pending") - (a.status === "pending") || b.points - a.points || a.name.localeCompare(b.name));
 
-    const order = { pending: 0, approved: 1, notstarted: 2 };
-    taskRows.sort((a, b) => order[a.statusKey] - order[b.statusKey]);
+    const approved = tasks.filter(t => t.status === "approved");
+    const open = tasks.filter(t => t.status !== "approved");
 
-    const rowsHtml = taskRows.map(t => `
-      <div class="task-item">
-        <div class="task-info">
-          <div class="task-name">${escapeHtml(t.name)}</div>
-          ${t.instructions ? `<div class="task-instructions">${escapeHtml(t.instructions)}</div>` : ""}
-        </div>
-        <span class="status-badge status-${t.statusKey}">${escapeHtml(t.statusText)}</span>
-      </div>
-    `).join("");
+    const html = [
+      ...TASK_GROUPS.map(g => renderTaskGroup(g.title, open.filter(t => t.group === g))),
+      renderTaskGroup(OTHER_TASKS_TITLE, open.filter(t => !t.group)),
+      renderTaskGroup(`Done (${approved.length})`, approved)
+    ].join("");
 
-    return `<div class="card"><h3>${escapeHtml(label)}</h3>${rowsHtml}</div>`;
+    return `<div class="card"><h3>${escapeHtml(label)}</h3>${html}</div>`;
   } catch (e) {
     console.error("Tasks section error", e);
     return `<div class="card"><h3>${escapeHtml(label)}</h3><div class="empty-state">Couldn't load tasks right now.</div></div>`;
   }
+}
+
+// "A5 - Academic Excellence - maintain a 3.5 GPA" with code "A5" becomes
+// name "Academic Excellence" and detail "Maintain a 3.5 GPA".
+function splitTaskName(fullName, code) {
+  let text = fullName.trim();
+  if (code && text.toUpperCase().startsWith(code.toUpperCase())) {
+    text = text.slice(code.length).replace(/^\s*[-\u2013\u2014:]\s*/, "").trim() || text;
+  }
+  // Only a lowercase explanation becomes the detail line, so a name such as
+  // "Mid-year survey - OPEN NOW" stays whole.
+  const cut = text.search(/ - [a-z]/);
+  if (cut === -1) return { name: text, detail: "" };
+  const detail = text.slice(cut + 3).trim();
+  return { name: text.slice(0, cut).trim(), detail: detail.charAt(0).toUpperCase() + detail.slice(1) };
+}
+
+function submitFormUrl(taskId, student, schoolName) {
+  const prefill = {
+    "prefill_Task": taskId,
+    "prefill_Student Name": student.fields["Student Name"],
+    "prefill_Login Code": student.fields["Login Code"],
+    "prefill_School": FORM_SCHOOL_CHOICES[schoolName] || schoolName
+  };
+  const query = Object.entries(prefill)
+    .filter(([, value]) => value)
+    .map(([key, value]) => `${encodeURIComponent(key).replace(/%20/g, "+")}=${encodeURIComponent(value)}`)
+    .join("&");
+  return `${SUBMIT_FORM_URL}?${query}`;
+}
+
+function renderTaskGroup(title, tasks) {
+  if (tasks.length === 0) return "";
+  return `<section class="task-group"><h4>${escapeHtml(title)}</h4>${tasks.map(renderTask).join("")}</section>`;
+}
+
+function renderTask(t) {
+  const mark = { approved: "approved", pending: "pending" }[t.status] || "";
+  const points = t.points ? `<span class="task-points ${mark}">${t.status === "approved" ? "+" : ""}${t.points} pts</span>` : "";
+  const row = `
+    <span class="task-mark ${mark}" aria-hidden="true">${t.status === "approved" ? "&#10003;" : ""}</span>
+    <div class="task-info">
+      <div class="task-name">${escapeHtml(t.name)}</div>
+      ${t.detail ? `<div class="task-detail">${escapeHtml(t.detail)}</div>` : ""}
+      ${t.status === "pending" ? `<div class="task-detail pending">Pending: waiting for Advisor approval</div>` : ""}
+      ${t.status === "retry" ? `<div class="task-detail retry">Not approved yet. Check with your advisor and submit again.</div>` : ""}
+    </div>
+    ${points}`;
+  if ((!t.instructions && !t.submitUrl) || t.status === "approved") {
+    return `<div class="task-item"><div class="task-row">${row}</div></div>`;
+  }
+  return `<details class="task-item">
+    <summary class="task-row">${row}<span class="task-arrow"></span></summary>
+    <div class="task-instructions">${formatInstructions(t.instructions)}
+      ${t.submitUrl ? `<a class="task-submit" href="${escapeHtml(t.submitUrl)}" target="_blank" rel="noopener">${t.status === "retry" ? "Submit again" : "Submit this task"}</a>` : ""}
+    </div>
+  </details>`;
+}
+
+// Airtable rich text arrives as Markdown: show its links, bold and line breaks.
+function formatInstructions(text) {
+  return escapeHtml(text.trim())
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\n/g, "<br>");
 }
 
 /* ---------- Rewards ---------- */
