@@ -236,6 +236,8 @@
 
   .empty-state { font-size: 14px; color: var(--text-gray); font-style: italic; padding: 8px 0; }
 
+  .school-page-link { display: block; margin: 0 0 18px; text-align: center; color: var(--primary); font-size: 14px; font-weight: 700; }
+  .school-page-link[hidden] { display: none; }
   .logout-link {
     display: block;
     text-align: center;
@@ -284,6 +286,7 @@
       <a href="https://youthcareerhub.softr.app/" target="_blank" style="flex:1;display:block;padding:14px 10px;background:var(--primary);color:#fff;font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;">VIEW OPEN JOBS</a>
       <a id="submitTaskLink" href="https://airtable.com/appEikovLHpe11LB2/pagrsw211DDHq2rGy/form" target="_blank" style="flex:1;display:block;padding:14px 10px;background:#fff;color:var(--primary);font-weight:700;font-size:13px;letter-spacing:0.04em;text-align:center;border-radius:12px;text-decoration:none;border:2px solid var(--primary);">SUBMIT A TASK FOR POINTS</a>
     </div>
+    <a id="schoolPageLink" class="school-page-link" target="_blank" rel="noopener" hidden></a>
 
     <div id="dashboardSections"></div>
 
@@ -329,6 +332,21 @@ const NO_SUBMIT_CODES = ["S2"];
 const FORM_SCHOOL_CHOICES = {
   Butler: "Butler ", Fairdale: "Fairdale ", Iroquois: "Iroquois ",
   PRP: "PRP  ", Seneca: "Seneca ", Valley: "Valley "
+};
+// Each school's page in Airtable. Link these only after login, and keep public
+// share links out of this file: its source is visible to anyone.
+const SCHOOL_PAGES = {
+  "Ballard": "https://airtable.com/appEikovLHpe11LB2/pagbdvBYRQqnWAu3j",
+  "Butler": "https://airtable.com/appEikovLHpe11LB2/pagzSx73qvh5iWD26",
+  "Fairdale": "https://airtable.com/appEikovLHpe11LB2/pagDKFQhcy5xA7lD1",
+  "Georgia Chaffee TAPP": "https://airtable.com/appEikovLHpe11LB2/pagMsKKpxJw4tF3Yo",
+  "Iroquois": "https://airtable.com/appEikovLHpe11LB2/pagVNsgwnlhWwHypP",
+  "Liberty": "https://airtable.com/appEikovLHpe11LB2/pagCLkSVViu2HxSLe",
+  "Moore": "https://airtable.com/appEikovLHpe11LB2/pagPaB3cHhneRgN7H",
+  "PRP": "https://airtable.com/appEikovLHpe11LB2/pagk4bZh95P8gpWf1",
+  "Seneca": "https://airtable.com/appEikovLHpe11LB2/pagumBW65icoMjJdV",
+  "Southern": "https://airtable.com/appEikovLHpe11LB2/pag6JgFedzsh6BuAK",
+  "Valley": "https://airtable.com/appEikovLHpe11LB2/pagyPZYvgBN50f7Gk"
 };
 const OTHER_TASKS_TITLE = "More Ways to Earn";
 
@@ -445,6 +463,14 @@ async function loadDashboard(student) {
   const school = schoolId ? await getRecord(TABLES.schools, schoolId).catch(() => null) : null;
   const schoolName = ((school && school.fields["School Name"]) || "").trim();
   document.getElementById("submitTaskLink").href = submitFormUrl("", student, schoolName);
+
+  const schoolPageLink = document.getElementById("schoolPageLink");
+  const schoolPage = SCHOOL_PAGES[schoolName];
+  schoolPageLink.hidden = !schoolPage;
+  if (schoolPage) {
+    schoolPageLink.href = schoolPage;
+    schoolPageLink.textContent = `${schoolName} student page`;
+  }
 
   // Fetch config
   let config = null;
