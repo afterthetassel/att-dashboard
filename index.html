@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
 <title>After the Tassel | Student Portal</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@800&display=swap">
 <style>
   :root {
     --primary: #5b3fa0;
@@ -177,11 +178,13 @@
     font-size: 14px;
     font-weight: 700;
     text-align: center;
-    text-decoration: none;
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
     border-radius: 8px;
   }
   .leaderboard-link:hover { background: #c0b4e8; }
-  @media (max-width: 480px) { .leaderboard-link { display: block; padding: 14px 10px; } }
+  @media (max-width: 480px) { .leaderboard-link { display: block; width: 100%; padding: 14px 10px; } }
 
   .reward-item {
     display: flex;
@@ -250,6 +253,45 @@
 
   .empty-state { font-size: 14px; color: var(--text-gray); font-style: italic; padding: 8px 0; }
 
+  /* ---------- LEADERBOARD VIEW ---------- */
+  #leaderboardView { display: none; min-height: 100vh; padding: 32px 16px 60px; }
+  #leaderboardView h1, .lb-rank, .lb-points { font-family: "League Spartan", "Arial Black", Arial, sans-serif; font-weight: 800; }
+  #leaderboardView h1 { font-size: 34px; line-height: 1.1; margin-bottom: 14px; }
+  .lb-list { list-style: none; }
+  .lb-row {
+    display: grid;
+    grid-template-columns: 34px 44px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 12px;
+    border-radius: 14px;
+    margin-bottom: 4px;
+  }
+  .lb-row.you { background: #fff3c2; box-shadow: 0 0 0 2px #ffd447; }
+  .lb-rank { font-size: 22px; line-height: 1; padding-top: 4px; text-align: center; color: var(--primary); }
+  .lb-initials {
+    display: grid;
+    place-items: center;
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: #cfc6ee;
+    color: #3d2078;
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .lb-row.you .lb-initials { background: #ffd447; }
+  .lb-name { font-weight: 700; overflow-wrap: anywhere; }
+  .lb-bar { height: 10px; margin-top: 6px; border-radius: 999px; background: #e2daf5; overflow: hidden; }
+  .lb-bar div { height: 100%; border-radius: 999px; background: var(--primary); }
+  .lb-points { min-width: 44px; padding-top: 4px; font-size: 22px; text-align: right; }
+  .lb-note { margin-top: 18px; color: #625a75; }
+  .lb-links { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 18px; }
+  .lb-links a { padding: 12px 0; color: var(--primary); font-weight: 700; }
+  @media (max-width: 480px) {
+    .lb-row { grid-template-columns: 26px 40px minmax(0, 1fr) auto; gap: 9px; padding: 12px 6px; }
+    .lb-initials { width: 40px; height: 40px; }
+  }
+
   .logout-link {
     display: block;
     text-align: center;
@@ -305,6 +347,18 @@
   </div>
 </div>
 
+<!-- ============ LEADERBOARD VIEW ============ -->
+<div id="leaderboardView">
+  <div class="dash-wrap">
+    <h1 id="leaderboardTitle">School Leaderboard</h1>
+    <div id="leaderboardList" aria-live="polite"></div>
+    <div class="lb-links">
+      <a id="loginCodesLink" target="_blank" rel="noopener">See login codes</a>
+      <a href="#">Back to my dashboard</a>
+    </div>
+  </div>
+</div>
+
 <script>
 /* ==========================================================
    CONFIG
@@ -344,11 +398,11 @@ const STORAGE_KEY = "att_student_code";
    ========================================================== */
 // Everything the dashboard shows for the student with this login code, or null
 // if no student has it.
-async function fetchDashboard(code) {
+async function fetchDashboard(code, view) {
   const res = await fetch("/api/dashboard", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code })
+    body: JSON.stringify({ code, view })
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Dashboard error ${res.status}`);
@@ -398,8 +452,8 @@ function showLoginError(msg) {
 
 function handleLogout() {
   localStorage_remove(STORAGE_KEY);
-  document.getElementById("dashboardView").style.display = "none";
-  document.getElementById("loginView").style.display = "flex";
+  currentStudent = null;
+  showView();
   document.getElementById("accessCodeInput").value = "";
 }
 
@@ -416,11 +470,75 @@ function localStorage_remove(key) {
 }
 
 /* ==========================================================
+   VIEWS
+   ========================================================== */
+let currentStudent = null; // the logged-in student, or null
+
+// Login, leaderboard (address ending in #leaderboard) or dashboard. The address
+// makes the browser's Back button return to the dashboard.
+function showView() {
+  const view = !currentStudent ? "loginView"
+    : location.hash === "#leaderboard" ? "leaderboardView" : "dashboardView";
+  document.getElementById("loginView").style.display = view === "loginView" ? "flex" : "none";
+  document.getElementById("dashboardView").style.display = view === "dashboardView" ? "block" : "none";
+  document.getElementById("leaderboardView").style.display = view === "leaderboardView" ? "block" : "none";
+  window.scrollTo(0, 0);
+  if (view === "leaderboardView") loadLeaderboard(currentStudent);
+}
+window.addEventListener("hashchange", showView);
+
+/* ==========================================================
+   LEADERBOARD
+   ========================================================== */
+async function loadLeaderboard(student) {
+  const list = document.getElementById("leaderboardList");
+  const codesLink = document.getElementById("loginCodesLink");
+  document.getElementById("leaderboardTitle").textContent = `School Leaderboard: ${student.school}`;
+  const hasCodesPage = /^https:\/\//.test(student.leaderboardUrl);
+  codesLink.style.display = hasCodesPage ? "" : "none";
+  if (hasCodesPage) codesLink.href = student.leaderboardUrl;
+
+  list.innerHTML = `<p class="lb-note">Loading...</p>`;
+  let html;
+  try {
+    html = renderLeaderboard(await fetchDashboard(student.loginCode, "leaderboard"));
+  } catch (err) {
+    console.error(err);
+    html = `<p class="lb-note">Couldn't load the leaderboard right now. Please try again in a moment.</p>`;
+  }
+  if (currentStudent === student) list.innerHTML = html;
+}
+
+function renderLeaderboard({ students, notScored }) {
+  if (students.length === 0) {
+    return `<p class="lb-note">No one at your school has points yet. Finish a task to be the first!</p>`;
+  }
+  const rows = students.map(s => {
+    const rank = 1 + students.filter(other => other.points > s.points).length; // ties share a place
+    const initials = s.name.split(" ").map(word => word.charAt(0).toUpperCase()).join("");
+    return `
+      <li class="lb-row ${s.you ? "you" : ""}">
+        <span class="lb-rank">${rank}</span>
+        <span class="lb-initials" aria-hidden="true">${escapeHtml(initials)}</span>
+        <div>
+          <div class="lb-name">${escapeHtml(s.name)}${s.you ? " (you)" : ""}</div>
+          <div class="lb-bar"><div style="width:${(s.points / students[0].points) * 100}%"></div></div>
+        </div>
+        <span class="lb-points">${s.points}</span>
+      </li>`;
+  }).join("");
+  const note = notScored
+    ? `<p class="lb-note">${notScored} ${notScored === 1 ? "classmate hasn't" : "classmates haven't"} scored yet. Any task puts a name on the board.</p>`
+    : "";
+  return `<ol class="lb-list">${rows}</ol>${note}`;
+}
+
+/* ==========================================================
    DASHBOARD LOAD
    ========================================================== */
 function renderDashboard({ student, config, tasks, submissions }) {
-  document.getElementById("loginView").style.display = "none";
-  document.getElementById("dashboardView").style.display = "block";
+  currentStudent = student;
+  showView();
 
   const studentName = student.name || "Student";
   document.getElementById("greetingText").textContent = `Hey, ${studentName.split(" ")[0]}!`;
@@ -455,7 +573,7 @@ function renderDashboard({ student, config, tasks, submissions }) {
     sectionHtml.points = renderPointsSection(student.points, pointsLabel);
   }
   if (showProgress) {
-    sectionHtml.progress = renderProgressSection(student.points, progressLabel, student.leaderboardUrl);
+    sectionHtml.progress = renderProgressSection(student.points, progressLabel, Boolean(student.school));
   }
   if (showTasks) {
     sectionHtml.tasks = renderTasksSection(student, tasksLabel, tasks, submissions);
@@ -480,7 +598,7 @@ function renderPointsSection(points, label) {
 }
 
 /* ---------- Progress ---------- */
-function renderProgressSection(points, label, leaderboardUrl) {
+function renderProgressSection(points, label, showLeaderboard) {
   const nextTier = REWARD_TIERS.find(t => points < t.points);
   const cap = nextTier ? nextTier.points : REWARD_TIERS[REWARD_TIERS.length - 1].points;
   const pct = Math.min(100, Math.round((points / cap) * 100));
@@ -492,7 +610,7 @@ function renderProgressSection(points, label, leaderboardUrl) {
       <h3>${escapeHtml(label)}</h3>
       <div class="progress-bar-track"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
       <div class="progress-label">${escapeHtml(remainingText)}</div>
-      ${/^https:\/\//.test(leaderboardUrl) ? `<a class="leaderboard-link" href="${escapeAttr(leaderboardUrl)}" target="_blank" rel="noopener">VIEW YOUR SCHOOL LEADERBOARD!</a>` : ""}
+      ${showLeaderboard ? `<button class="leaderboard-link" onclick="location.hash = 'leaderboard'">VIEW YOUR SCHOOL LEADERBOARD!</button>` : ""}
     </div>`;
 }
 
@@ -631,10 +749,6 @@ function renderRewardsSection(points, label) {
 }
 
 /* ---------- Utils ---------- */
-function escapeAttr(str) {
-  return escapeHtml(str).replace(/"/g, "&quot;");
-}
-
 function escapeHtml(str) {
   const div = document.createElement("div");
   div.textContent = str;
